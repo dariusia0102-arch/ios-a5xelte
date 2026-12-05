@@ -41,8 +41,7 @@ jobs:
       - name: Fetch build script
         run: |
           git init -q dxb
-          REPO_PATH="blacktop/darwin-xnu-build.git"
-          git -C dxb fetch -q --depth 1 "https://github.com{REPO_PATH}" "$DXB_SHA"
+          git -C dxb fetch -q --depth 1 https://github.com/blacktop/darwin-xnu-build.git "$DXB_SHA"
           git -C dxb checkout -q FETCH_HEAD
           cp xnu/patches/*.patch xnu/patches/*.sh dxb/patches/ 2>/dev/null || true
           mv dxb/patches/0094-a5xelte-cortex-a53-codegen.patch dxb/patches/9994-a5xelte-cortex-a53-codegen.patch 2>/dev/null || true
