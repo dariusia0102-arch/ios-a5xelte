@@ -37,14 +37,14 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+
       - name: Fetch build script
         run: |
           git init -q dxb
-          git -C dxb fetch -q --depth 1 https://github.com/blacktop/darwin-xnu-build.git "$DXB_SHA"
+          git -C dxb fetch -q --depth 1 https://github.com "$DXB_SHA"
           git -C dxb checkout -q FETCH_HEAD
           cp xnu/patches/*.patch xnu/patches/*.sh dxb/patches/ 2>/dev/null || true
           for p in dxb/patches/*.patch; do printf '\n' >> "$p"; done
-          sed -i '' 's/git apply/patch -p1 --forward -F 3 </g' dxb/build.sh || true
           sed -i '' 's/ARCHS="x86_64 arm64e" VALID_ARCHS="x86_64 arm64e"/ARCHS="x86_64 arm64e arm64" VALID_ARCHS="x86_64 arm64e arm64"/' dxb/build.sh
           grep -c 'VALID_ARCHS="x86_64 arm64e arm64"' dxb/build.sh
           ls dxb/patches
@@ -67,7 +67,6 @@ jobs:
         env:
           MAKEFLAGS: ${{ inputs.keep_going == 'false' && 'BUILD_WERROR=0' || '-k BUILD_WERROR=0' }}
         run: bash build.sh
-
 
       - name: Package build tree for local compiles
         if: always()
