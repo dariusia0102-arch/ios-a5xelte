@@ -47,7 +47,7 @@ jobs:
           mv dxb/patches/0094-a5xelte-cortex-a53-codegen.patch dxb/patches/9994-a5xelte-cortex-a53-codegen.patch 2>/dev/null || true
           mv dxb/patches/0095-a5xelte-disable-pan.patch dxb/patches/9995-a5xelte-disable-pan.patch 2>/dev/null || true
           for p in dxb/patches/*.patch; do printf '\n' >> "$p"; done
-          printf '#!/usr/bin/env bash\nP="$1"\ngit apply --ignore-whitespace -C1 "$P" 2>/dev/null && exit 0\npatch -p1 --batch --forward --ignore-whitespace -F 3 < "$P" >/dev/null 2>&1 && exit 0\npatch -p2 --batch --forward --ignore-whitespace -F 3 < "$P" >/dev/null 2>&1 && exit 0\ngit apply "$P"\n' > dxb/smart_apply.sh
+          printf '#!/usr/bin/env bash\nP="${!#}"\ngit apply --ignore-whitespace -C1 "$P" 2>/dev/null && exit 0\npatch -p1 --batch --forward --ignore-whitespace -F 3 < "$P" >/dev/null 2>&1 && exit 0\npatch -p2 --batch --forward --ignore-whitespace -F 3 < "$P" >/dev/null 2>&1 && exit 0\ngit apply "$@"\n' > dxb/smart_apply.sh
           chmod +x dxb/smart_apply.sh
           sed -i '' 's|git apply |"$OLDPWD/smart_apply.sh" |g' dxb/build.sh
           sed -i '' 's/ARCHS="x86_64 arm64e" VALID_ARCHS="x86_64 arm64e"/ARCHS="x86_64 arm64e arm64" VALID_ARCHS="x86_64 arm64e arm64"/' dxb/build.sh
