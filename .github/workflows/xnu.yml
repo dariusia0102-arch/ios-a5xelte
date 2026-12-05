@@ -38,15 +38,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch build script
+            - name: Fetch build script
         run: |
           git init -q dxb
-          git -C dxb fetch -q --depth 1 https://github.com/blacktop/darwin-xnu-build.git "$DXB_SHA"
+          git -C dxb fetch -q --depth 1 https://github.com "$DXB_SHA"
           git -C dxb checkout -q FETCH_HEAD
           cp xnu/patches/*.patch xnu/patches/*.sh dxb/patches/ 2>/dev/null || true
           mv dxb/patches/0094-a5xelte-cortex-a53-codegen.patch dxb/patches/9994-a5xelte-cortex-a53-codegen.patch 2>/dev/null || true
           mv dxb/patches/0095-a5xelte-disable-pan.patch dxb/patches/9995-a5xelte-disable-pan.patch 2>/dev/null || true
           for p in dxb/patches/*.patch; do printf '\n' >> "$p"; done
+          cat << 'EOF' > dxb/smart_apply.sh
+          #!/usr/bin/env bash
+          P="$1"
+          git apply --ignore-whitespace -C1 "$P" 2>/dev/null && exit 0
+          patch -p1 --batch --forward --ignore-whitespace -F 3 < "$P" >/dev/null 2>&1 && exit 0
+          patch -p2 --batch --forward --ignore-whitespace -F 3 < "$P" >/dev/null 2>&1 && exit 0
+          git apply "$P"
+          EOF
+          chmod +x dxb/smart_apply.sh
+          sed -i '' 's|git apply |"$OLDPWD/smart_apply.sh" |g; s|git apply"|"$OLDPWD/smart_apply.sh"|g' dxb/build.sh
           sed -i '' 's/ARCHS="x86_64 arm64e" VALID_ARCHS="x86_64 arm64e"/ARCHS="x86_64 arm64e arm64" VALID_ARCHS="x86_64 arm64e arm64"/' dxb/build.sh
           grep -c 'VALID_ARCHS="x86_64 arm64e arm64"' dxb/build.sh
           ls dxb/patches
