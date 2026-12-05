@@ -41,7 +41,7 @@ jobs:
       - name: Fetch build script
         run: |
           git init -q dxb
-          git -C dxb fetch -q --depth 1 https://github.com "$DXB_SHA"
+          git -C dxb fetch -q --depth 1 https://github.com/blacktop/darwin-xnu-build.git "$DXB_SHA"
           git -C dxb checkout -q FETCH_HEAD
           cp xnu/patches/*.patch xnu/patches/*.sh dxb/patches/
           for p in dxb/patches/*.patch; do printf '\n' >> "$p"; done
