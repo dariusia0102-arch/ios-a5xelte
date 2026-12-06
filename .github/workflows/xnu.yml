@@ -67,7 +67,7 @@ jobs:
           xcodebuild -version
           xcrun --find iig
 
-      - name: Build
+            - name: Build
         working-directory: dxb
         env:
           MAKEFLAGS: ${{ inputs.keep_going == 'false' && 'BUILD_WERROR=0' || '-k BUILD_WERROR=0' }}
@@ -75,20 +75,8 @@ jobs:
           python3 -c '
           p = "build.sh"
           s = open(p).read()
-          fix = """python3 -c '\''
-          import pathlib, re
-          f = pathlib.Path("xnu/bsd/dev/mem.c")
-          t = f.read_text() if f.exists() else ""
-          if "a5_probe_null_chunks" in t and "a5_ui_diag;" not in t:
-              f.write_text(t.replace("static volatile UInt32 a5_probe_null_chunks;", "static volatile UInt32 a5_probe_null_chunks; static UInt32 a5_ui_diag; static volatile UInt32 a5_springboard_null_chunks, a5_poster_null_chunks, a5_assets_null_chunks, a5_user_null_chunks, a5_deleted_null_chunks;"))
-          f2 = pathlib.Path("xnu/pexpert/arm/pe_fiq.c")
-          t2 = f2.read_text() if f2.exists() else ""
-          parts = t2.split("a5xelte_gic_diagnostics(")
-          if len(parts) > 2:
-              f2.write_text(parts[0] + "a5xelte_gic_diagnostics_unused(" + "a5xelte_gic_diagnostics(".join(parts[1:]))
-          '\''
-          make """
-          open(p, "w").write(s.replace("make ", fix, 1))
+          fix = "python3 -c '\''import pathlib, re; f=pathlib.Path(\"xnu/bsd/dev/mem.c\"); t=f.read_text() if f.exists() else \"\"; f.write_text(t.replace(\"static volatile UInt32 a5_probe_null_chunks;\", \"static volatile UInt32 a5_probe_null_chunks; static UInt32 a5_ui_diag; static volatile UInt32 a5_springboard_null_chunks, a5_poster_null_chunks, a5_assets_null_chunks, a5_user_null_chunks, a5_deleted_null_chunks;\")) if \"a5_probe_null_chunks\" in t and \"a5_ui_diag;\" not in t else None; f2=pathlib.Path(\"xnu/pexpert/arm/pe_fiq.c\"); t2=f2.read_text() if f2.exists() else \"\"; m=list(re.finditer(r\"\\ba5xelte_gic_diagnostics\\b\", t2)); f2.write_text(t2[:m[1].start()] + \"a5xelte_gic_diagnostics_dup\" + t2[m[1].end():]) if len(m) >= 2 else None'\''\nmake "
+          open(p, "w").write(s.replace("make ", fix))
           '
           bash build.sh
 
