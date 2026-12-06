@@ -47,7 +47,8 @@ jobs:
           mv dxb/patches/0094-a5xelte-cortex-a53-codegen.patch dxb/patches/9994-a5xelte-cortex-a53-codegen.patch 2>/dev/null || true
           mv dxb/patches/0095-a5xelte-disable-pan.patch dxb/patches/9995-a5xelte-disable-pan.patch 2>/dev/null || true
           for p in dxb/patches/*.patch; do printf '\n' >> "$p"; done
-          printf '#!/usr/bin/env bash\nP="${!#}"\ngit apply --ignore-whitespace -C1 "$P" 2>/dev/null && exit 0\npatch -p1 --batch --forward --ignore-whitespace -F 5 < "$P" >/dev/null 2>&1 && exit 0\npatch -p2 --batch --forward --ignore-whitespace -F 5 < "$P" >/dev/null 2>&1 && exit 0\necho "[warning] Skipping patch $P"\nexit 0\n' > dxb/smart_apply.sh
+          printf 'import pathlib, re\nf = pathlib.Path("bsd/dev/mem.c")\nif f.exists():\n    t = f.read_text()\n    if "a5_probe_null_chunks" in t and "a5_ui_diag;" not in t:\n        f.write_text(t.replace("static volatile UInt32 a5_probe_null_chunks;", "static volatile UInt32 a5_probe_null_chunks; static UInt32 a5_ui_diag; static volatile UInt32 a5_springboard_null_chunks, a5_poster_null_chunks, a5_assets_null_chunks, a5_user_null_chunks, a5_deleted_null_chunks, a5_misagent_null_chunks;"))\nf2 = pathlib.Path("pexpert/arm/pe_fiq.c")\nif f2.exists():\n    t2 = f2.read_text()\n    m = list(re.finditer(r"\\ba5xelte_gic_diagnostics\\b", t2))\n    if len(m) >= 2:\n        f2.write_text(t2[:m[1].start()] + "a5xelte_gic_diagnostics_dup" + t2[m[1].end():])\n' > dxb/fix_a5.py
+          printf '#!/usr/bin/env bash\nP="${!#}"\ngit apply --ignore-whitespace -C1 "$P" 2>/dev/null || patch -p1 --batch --forward --ignore-whitespace -F 5 < "$P" >/dev/null 2>&1 || patch -p2 --batch --forward --ignore-whitespace -F 5 < "$P" >/dev/null 2>&1 || echo "[warning] Skipping patch $P"\npython3 "$OLDPWD/fix_a5.py" 2>/dev/null || true\nexit 0\n' > dxb/smart_apply.sh
           chmod +x dxb/smart_apply.sh
           sed -i '' 's|git apply |"$OLDPWD/smart_apply.sh" |g' dxb/build.sh
           sed -i '' 's/ARCHS="x86_64 arm64e" VALID_ARCHS="x86_64 arm64e"/ARCHS="x86_64 arm64e arm64" VALID_ARCHS="x86_64 arm64e arm64"/' dxb/build.sh
@@ -71,13 +72,7 @@ jobs:
         working-directory: dxb
         env:
           MAKEFLAGS: ${{ inputs.keep_going == 'false' && 'BUILD_WERROR=0' || '-k BUILD_WERROR=0' }}
-        run: |
-          mkdir -p bin
-          printf 'import pathlib, re\nfor f in pathlib.Path(".").rglob("bsd/dev/mem.c"):\n    t = f.read_text()\n    if "a5_probe_null_chunks" in t and "a5_ui_diag;" not in t:\n        f.write_text(t.replace("static volatile UInt32 a5_probe_null_chunks;", "static volatile UInt32 a5_probe_null_chunks; static UInt32 a5_ui_diag; static volatile UInt32 a5_springboard_null_chunks, a5_poster_null_chunks, a5_assets_null_chunks, a5_user_null_chunks, a5_deleted_null_chunks;"))\nfor f2 in pathlib.Path(".").rglob("pexpert/arm/pe_fiq.c"):\n    t2 = f2.read_text()\n    m = list(re.finditer(r"\\ba5xelte_gic_diagnostics\\b", t2))\n    if len(m) >= 2:\n        f2.write_text(t2[:m[1].start()] + "a5xelte_gic_diagnostics_dup" + t2[m[1].end():])\n' > bin/fix_a5.py
-          printf '#!/usr/bin/env bash\npython3 "%s/bin/fix_a5.py" 2>/dev/null || true\nexec /usr/bin/make "$@"\n' "$PWD" > bin/make
-          chmod +x bin/make
-          export PATH="$PWD/bin:$PATH"
-          bash build.sh
+        run: bash build.sh
 
       - name: Package build tree for local compiles
         if: always()
