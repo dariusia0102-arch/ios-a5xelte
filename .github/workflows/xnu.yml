@@ -67,7 +67,7 @@ jobs:
           xcodebuild -version
           xcrun --find iig
 
-            - name: Build
+      - name: Build
         working-directory: dxb
         env:
           MAKEFLAGS: ${{ inputs.keep_going == 'false' && 'BUILD_WERROR=0' || '-k BUILD_WERROR=0' }}
