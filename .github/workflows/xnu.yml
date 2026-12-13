@@ -47,7 +47,35 @@ jobs:
           mv dxb/patches/0094-a5xelte-cortex-a53-codegen.patch dxb/patches/9994-a5xelte-cortex-a53-codegen.patch 2>/dev/null || true
           mv dxb/patches/0095-a5xelte-disable-pan.patch dxb/patches/9995-a5xelte-disable-pan.patch 2>/dev/null || true
           for p in dxb/patches/*.patch; do printf '\n' >> "$p"; done
-          printf 'import pathlib, re\nf = pathlib.Path("bsd/dev/mem.c")\nif f.exists():\n    t = f.read_text()\n    if "a5_probe_null_chunks" in t and "a5_ui_diag;" not in t:\n        f.write_text(t.replace("static volatile UInt32 a5_probe_null_chunks;", "static volatile UInt32 a5_probe_null_chunks; static UInt32 a5_ui_diag; static volatile UInt32 a5_springboard_null_chunks, a5_poster_null_chunks, a5_assets_null_chunks, a5_user_null_chunks, a5_deleted_null_chunks, a5_misagent_null_chunks;"))\nf2 = pathlib.Path("pexpert/arm/pe_fiq.c")\nif f2.exists():\n    t2 = f2.read_text()\n    m = list(re.finditer(r"\\ba5xelte_gic_diagnostics\\b", t2))\n    if len(m) >= 2:\n        f2.write_text(t2[:m[1].start()] + "a5xelte_gic_diagnostics_dup" + t2[m[1].end():])\n' > dxb/fix_a5.py
+          cat << 'EOF' > dxb/fix_a5.py
+          import pathlib, re
+
+          f = pathlib.Path("bsd/dev/mem.c")
+          if f.exists():
+              t = f.read_text()
+              if "a5_probe_null_chunks" in t and "a5_ui_diag;" not in t:
+                  f.write_text(t.replace(
+                      "static volatile UInt32 a5_probe_null_chunks;",
+                      "static volatile UInt32 a5_probe_null_chunks; static UInt32 a5_ui_diag; static volatile UInt32 a5_springboard_null_chunks, a5_poster_null_chunks, a5_assets_null_chunks, a5_user_null_chunks, a5_deleted_null_chunks, a5_misagent_null_chunks;"
+                  ))
+
+          f2 = pathlib.Path("pexpert/arm/pe_fiq.c")
+          if f2.exists():
+              t2 = f2.read_text()
+              # Fix redefinition of a5xelte_gic_diagnostics
+              m = list(re.finditer(r"\ba5xelte_gic_diagnostics\s*\(", t2))
+              if len(m) >= 2:
+                  start, end = m[1].span()
+                  t2 = t2[:start] + "a5xelte_gic_diagnostics_dup(" + t2[end:]
+              # Fix C89 -Wdeclaration-after-statement warnings
+              t2 = t2.replace(
+                  "DTEntry entry;\n\tconst void *reg;\n\tunsigned int size;",
+                  "DTEntry entry;\n\tconst void *reg;\n\tunsigned int size;\n\tconst uint64_t *r;\n\tvm_offset_t soc;"
+              )
+              t2 = t2.replace("\tconst uint64_t *r = reg;", "\tr = reg;")
+              t2 = t2.replace("\tvm_offset_t soc = pe_arm_get_soc_base_phys();", "\tsoc = pe_arm_get_soc_base_phys();")
+              f2.write_text(t2)
+          EOF
           printf '#!/usr/bin/env bash\nP="${!#}"\ngit apply --ignore-whitespace -C1 "$P" 2>/dev/null || patch -p1 --batch --forward --ignore-whitespace -F 5 < "$P" >/dev/null 2>&1 || patch -p2 --batch --forward --ignore-whitespace -F 5 < "$P" >/dev/null 2>&1 || echo "[warning] Skipping patch $P"\npython3 "$OLDPWD/fix_a5.py" 2>/dev/null || true\nexit 0\n' > dxb/smart_apply.sh
           chmod +x dxb/smart_apply.sh
           sed -i '' 's|git apply |"$OLDPWD/smart_apply.sh" |g' dxb/build.sh
