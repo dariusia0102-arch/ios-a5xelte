@@ -41,7 +41,7 @@ jobs:
       - name: Fetch build script
         run: |
           git init -q dxb
-          git -C dxb fetch -q --depth 1 https://github.com/blacktop/darwin-xnu-build.git "$DXB_SHA"
+          git -C dxb fetch -q --depth 1 https://github.com "$DXB_SHA"
           git -C dxb checkout -q FETCH_HEAD
           cp xnu/patches/*.patch xnu/patches/*.sh dxb/patches/ 2>/dev/null || true
           mv dxb/patches/0094-a5xelte-cortex-a53-codegen.patch dxb/patches/9994-a5xelte-cortex-a53-codegen.patch 2>/dev/null || true
@@ -53,21 +53,31 @@ jobs:
           f = pathlib.Path("bsd/dev/mem.c")
           if f.exists():
               t = f.read_text()
-              if "a5_probe_null_chunks" in t and "a5_ui_diag;" not in t:
-                  f.write_text(t.replace(
-                      "static volatile UInt32 a5_probe_null_chunks;",
-                      "static volatile UInt32 a5_probe_null_chunks; static UInt32 a5_ui_diag; static volatile UInt32 a5_springboard_null_chunks, a5_poster_null_chunks, a5_assets_null_chunks, a5_user_null_chunks, a5_deleted_null_chunks, a5_misagent_null_chunks;"
-                  ))
+              anchor = "static volatile UInt32 a5_probe_null_chunks;"
+              if anchor in t:
+                  missing = []
+                  if "a5_ui_diag" not in t:
+                      missing.append("static UInt32 a5_ui_diag;")
+                  for var in [
+                      "a5_springboard_null_chunks",
+                      "a5_poster_null_chunks",
+                      "a5_assets_null_chunks",
+                      "a5_user_null_chunks",
+                      "a5_deleted_null_chunks",
+                      "a5_misagent_null_chunks",
+                  ]:
+                      if var not in t:
+                          missing.append(f"static volatile UInt32 {var};")
+                  if missing:
+                      f.write_text(t.replace(anchor, anchor + "\n" + "\n".join(missing), 1))
 
           f2 = pathlib.Path("pexpert/arm/pe_fiq.c")
           if f2.exists():
               t2 = f2.read_text()
-              # Fix redefinition of a5xelte_gic_diagnostics
               m = list(re.finditer(r"\ba5xelte_gic_diagnostics\s*\(", t2))
               if len(m) >= 2:
                   start, end = m[1].span()
                   t2 = t2[:start] + "a5xelte_gic_diagnostics_dup(" + t2[end:]
-              # Fix C89 -Wdeclaration-after-statement warnings
               t2 = t2.replace(
                   "DTEntry entry;\n\tconst void *reg;\n\tunsigned int size;",
                   "DTEntry entry;\n\tconst void *reg;\n\tunsigned int size;\n\tconst uint64_t *r;\n\tvm_offset_t soc;"
