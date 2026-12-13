@@ -69,7 +69,16 @@ jobs:
                       if var not in t:
                           missing.append(f"static volatile UInt32 {var};")
                   if missing:
-                      f.write_text(t.replace(anchor, anchor + "\n" + "\n".join(missing), 1))
+                      t = t.replace(anchor, anchor + "\n" + "\n".join(missing), 1)
+
+              # Fix extraneous closing brace and duplicate a5shader-compile block around line 476
+              t = re.sub(
+                  r'\n\t\t\t\}\s*\n(\t\t\tif \(!strcmp\(name, "a5shader-compile"\)\) \{.*?\n\t\t\t\})\s*\n\t\t\tif \(!strcmp\(name, "a5shader-compile"\)\) \{.*?\n\t\t\t\}',
+                  r'\n\1',
+                  t,
+                  flags=re.DOTALL
+              )
+              f.write_text(t)
 
           f2 = pathlib.Path("pexpert/arm/pe_fiq.c")
           if f2.exists():
@@ -86,6 +95,7 @@ jobs:
               t2 = t2.replace("\tvm_offset_t soc = pe_arm_get_soc_base_phys();", "\tsoc = pe_arm_get_soc_base_phys();")
               f2.write_text(t2)
           EOF
+
           printf '#!/usr/bin/env bash\nP="${!#}"\ngit apply --ignore-whitespace -C1 "$P" 2>/dev/null || patch -p1 --batch --forward --ignore-whitespace -F 5 < "$P" >/dev/null 2>&1 || patch -p2 --batch --forward --ignore-whitespace -F 5 < "$P" >/dev/null 2>&1 || echo "[warning] Skipping patch $P"\npython3 "$OLDPWD/fix_a5.py" 2>/dev/null || true\nexit 0\n' > dxb/smart_apply.sh
           chmod +x dxb/smart_apply.sh
           sed -i '' 's|git apply |"$OLDPWD/smart_apply.sh" |g' dxb/build.sh
