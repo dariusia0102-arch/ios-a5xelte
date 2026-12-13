@@ -1,12 +1,17 @@
 --- a/bsd/dev/mem.c
 +++ b/bsd/dev/mem.c
-@@ -165,6 +165,11 @@
+@@ -165,6 +165,16 @@
  static char sweet_null_names[128];
  static int sweet_null_parsed;
-
+ 
 +#if defined(ARM64_BOARD_CONFIG_A5XELTE)
 +static int a5_ui_diag;
 +static volatile UInt32 a5_springboard_null_chunks;
++static volatile UInt32 a5_poster_null_chunks;
++static volatile UInt32 a5_assets_null_chunks;
++static volatile UInt32 a5_user_null_chunks;
++static volatile UInt32 a5_deleted_null_chunks;
++static volatile UInt32 a5_misagent_null_chunks;
 +#endif
 +
  static bool
