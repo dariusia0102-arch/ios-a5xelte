@@ -47,7 +47,7 @@ jobs:
           mv dxb/patches/0094-a5xelte-cortex-a53-codegen.patch dxb/patches/9994-a5xelte-cortex-a53-codegen.patch 2>/dev/null || true
           mv dxb/patches/0095-a5xelte-disable-pan.patch dxb/patches/9995-a5xelte-disable-pan.patch 2>/dev/null || true
           for p in dxb/patches/*.patch; do printf '\n' >> "$p"; done
-          cat << 'EOF' > dxb/fix_a5.py
+                    cat << 'EOF' > dxb/fix_a5.py
           import pathlib, re
 
           f = pathlib.Path("bsd/dev/mem.c")
@@ -71,12 +71,17 @@ jobs:
                   if missing:
                       t = t.replace(anchor, anchor + "\n" + "\n".join(missing), 1)
 
-              # Fix extraneous closing brace and duplicate a5shader-compile block around line 476
+              # Fix extraneous closing brace and duplicate a5shader-compile block in sweet_null_tee()
               t = re.sub(
-                  r'\n\t\t\t\}\s*\n(\t\t\tif \(!strcmp\(name, "a5shader-compile"\)\) \{.*?\n\t\t\t\})\s*\n\t\t\tif \(!strcmp\(name, "a5shader-compile"\)\) \{.*?\n\t\t\t\}',
+                  r'\n[ \t]*\}\s*\n([ \t]*if\s*\(!strcmp\(name,\s*"a5shader-compile"\)\)\s*\{[^\}]*\})\s*\n[ \t]*if\s*\(!strcmp\(name,\s*"a5shader-compile"\)\)\s*\{[^\}]*\}',
                   r'\n\1',
-                  t,
-                  flags=re.DOTALL
+                  t
+              )
+              # Also handle case where only one duplicate or brace remains
+              t = re.sub(
+                  r'\n[ \t]*\}\s*\n([ \t]*if\s*\(!strcmp\(name,\s*"a5shader-compile"\)\)\s*\{[^\}]*\})',
+                  r'\n\1',
+                  t
               )
               f.write_text(t)
 
